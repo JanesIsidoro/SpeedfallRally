@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { LANE_COUNT, colorForIndex } from '../constants.js';
+import { drawCar } from '../lib/drawCar.js';
 
-const COLLISION_ZONE_PCT = 92;
+const COLLISION_ZONE_PCT = 76; // visual placement only; server owns actual collision timing
 const CANVAS_W = 900;
 const CANVAS_H = 560;
 
@@ -83,29 +84,20 @@ function draw(ctx, gameState, playerOrder) {
     const idx = Math.max(0, order.indexOf(player.id));
     const color = colorForIndex(idx);
     const x = player.lane * laneWidth + laneWidth / 2;
-    const y = collisionY + 34;
-    const carW = laneWidth * 0.5;
-    const carH = 46;
+    const carW = 50;
+    const carH = 80;
+    const y = collisionY + 8 + carH / 2;
 
-    ctx.save();
-    if (player.invulnerable) {
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 22;
-    }
-    if (player.crashed) {
-      ctx.globalAlpha = 0.4;
-      ctx.translate(x, y);
-      ctx.rotate(Math.PI / 6);
-      ctx.translate(-x, -y);
-    }
-    ctx.fillStyle = player.boostActive ? '#ffffff' : color;
-    roundRect(ctx, x - carW / 2, y - carH / 2, carW, carH, 10);
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    roundRect(ctx, x - carW / 2, y - carH / 2, carW, carH, 10);
-    ctx.stroke();
-    ctx.restore();
+    drawCar(ctx, {
+      x,
+      y,
+      w: carW,
+      h: carH,
+      color: player.boostActive ? '#ffffff' : color,
+      tilt: player.crashed ? Math.PI / 5 : 0,
+      glow: player.invulnerable && !player.crashed,
+      faded: player.crashed,
+    });
 
     ctx.fillStyle = '#eef1f8';
     ctx.font = '600 15px Segoe UI, sans-serif';

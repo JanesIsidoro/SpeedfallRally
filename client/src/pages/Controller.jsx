@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSocket } from '../socket.js';
+import CarTrackCanvas from '../components/CarTrackCanvas.jsx';
 
 function vibrate(pattern) {
   if (navigator.vibrate) navigator.vibrate(pattern);
@@ -12,6 +13,7 @@ export default function Controller() {
   const [phase, setPhase] = useState('join'); // join | waiting | active | crashed | ended
   const [error, setError] = useState('');
   const [me, setMe] = useState(null);
+  const [gameState, setGameState] = useState(null);
   const [finalResults, setFinalResults] = useState(null);
   const playerIdRef = useRef(null);
   const lastSpeedLevelRef = useRef(1);
@@ -23,6 +25,7 @@ export default function Controller() {
     socket.on('game_started', () => setPhase('active'));
 
     socket.on('update_game_state', (state) => {
+      setGameState(state);
       const mine = state.players.find((p) => p.id === playerIdRef.current);
       if (mine) {
         setMe(mine);
@@ -139,17 +142,32 @@ export default function Controller() {
   if (phase === 'active' || phase === 'crashed') {
     const crashed = phase === 'crashed';
     return (
-      <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', padding: 16, gap: 16 }}>
+      <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', padding: 16, gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16 }}>
           <span>Score: <strong>{me?.score ?? 0}</strong></span>
-          <span>Lane {(me?.lane ?? 0) + 1}</span>
+          <span>Speed Lv. {gameState?.speedLevel ?? 1}</span>
         </div>
 
-        {crashed && (
-          <div style={{ textAlign: 'center', color: 'var(--accent)', fontWeight: 700, fontSize: 18 }}>
-            💥 SPINNING OUT…
-          </div>
-        )}
+        <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+          <CarTrackCanvas gameState={gameState} me={me} />
+          {crashed && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--accent)',
+                fontWeight: 700,
+                fontSize: 20,
+                textShadow: '0 2px 8px rgba(0,0,0,0.8)',
+              }}
+            >
+              💥 SPINNING OUT…
+            </div>
+          )}
+        </div>
 
         <button
           onClick={useBoost}
@@ -164,7 +182,7 @@ export default function Controller() {
           {me?.boostActive ? '⚡ BOOSTING' : me?.boostReadyInMs > 0 ? `⚡ Boost (${Math.ceil(me.boostReadyInMs / 1000)}s)` : '⚡ BOOST'}
         </button>
 
-        <div style={{ flex: 1, display: 'flex', gap: 16 }}>
+        <div style={{ height: 140, flexShrink: 0, display: 'flex', gap: 16 }}>
           <TouchButton label="◀" disabled={crashed} onDown={() => startPress(-1)} onUp={endPress} />
           <TouchButton label="▶" disabled={crashed} onDown={() => startPress(1)} onUp={endPress} />
         </div>

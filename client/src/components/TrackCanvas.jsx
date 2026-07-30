@@ -1,117 +1,89 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
 import { LANE_COUNT, colorForIndex } from '../constants.js';
-import { drawCar } from '../lib/drawCar.js';
+import { laneToX, posToZ } from '../three/laneMath.js';
+import Road3D from '../three/Road3D.jsx';
+import Car3D from '../three/Car3D.jsx';
+import Obstacle3D from '../three/Obstacle3D.jsx';
+import PlayerLabel3D from '../three/PlayerLabel3D.jsx';
+import SceneLighting from '../three/SceneLighting.jsx';
 
 const COLLISION_ZONE_PCT = 76; // visual placement only; server owns actual collision timing
-const CANVAS_W = 900;
-const CANVAS_H = 560;
+const LANE_WIDTH = 2.4;
+const TRACK_LENGTH = 22;
+const NEAR_MARGIN = 3;
+const CAR_W = 1.3;
+const CAR_H = 2.2;
+const OBSTACLE_W = LANE_WIDTH * 0.62;
+const OBSTACLE_D = 1;
+const OBSTACLE_H = 0.6;
+
+const layout = { laneCount: LANE_COUNT, laneWidth: LANE_WIDTH, trackLength: TRACK_LENGTH };
 
 export default function TrackCanvas({ gameState, playerOrder }) {
-  const canvasRef = useRef(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    draw(ctx, gameState, playerOrder);
-  }, [gameState, playerOrder]);
+  const collisionZ = posToZ(COLLISION_ZONE_PCT, layout);
+  const carZ = collisionZ + 1.4;
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={CANVAS_W}
-      height={CANVAS_H}
-      style={{ width: '100%', height: '100%', display: 'block', borderRadius: 12 }}
-    />
+    <div style={{ width: '100%', height: '100%', borderRadius: 12, overflow: 'hidden' }}>
+      <Canvas dpr={[1, 1.5]} gl={{ alpha: false, antialias: true }}>
+        <color attach="background" args={['#0e1220']} />
+        <fog attach="fog" args={['#0e1220', TRACK_LENGTH * 0.6, TRACK_LENGTH * 1.3]} />
+        <HostCamera target={[0, 1, -TRACK_LENGTH * 0.55]} />
+        <SceneLighting />
+        <Road3D
+          laneCount={LANE_COUNT}
+          laneWidth={LANE_WIDTH}
+          trackLength={TRACK_LENGTH}
+          nearMargin={NEAR_MARGIN}
+          collisionZ={collisionZ}
+        />
+
+        {(gameState?.obstacles || []).map((obstacle) => (
+          <group key={obstacle.id} position={[laneToX(obstacle.lane, layout), 0, posToZ(obstacle.pos, layout)]}>
+            <Obstacle3D width={OBSTACLE_W} depth={OBSTACLE_D} height={OBSTACLE_H} />
+          </group>
+        ))}
+
+        <Players gameState={gameState} playerOrder={playerOrder} carZ={carZ} />
+      </Canvas>
+    </div>
   );
 }
 
-function draw(ctx, gameState, playerOrder) {
-  const laneWidth = CANVAS_W / LANE_COUNT;
-  const collisionY = (COLLISION_ZONE_PCT / 100) * CANVAS_H;
-
-  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-
-  // Track background
-  ctx.fillStyle = '#0e1220';
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-  for (let i = 0; i < LANE_COUNT; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)';
-    ctx.fillRect(i * laneWidth, 0, laneWidth, CANVAS_H);
-  }
-
-  // Lane dividers
-  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([14, 16]);
-  for (let i = 1; i < LANE_COUNT; i++) {
-    ctx.beginPath();
-    ctx.moveTo(i * laneWidth, 0);
-    ctx.lineTo(i * laneWidth, CANVAS_H);
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-
-  // Collision zone line
-  ctx.strokeStyle = 'rgba(255,61,90,0.5)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(0, collisionY);
-  ctx.lineTo(CANVAS_W, collisionY);
-  ctx.stroke();
-
-  if (!gameState) return;
-
-  // Obstacles
-  for (const obstacle of gameState.obstacles || []) {
-    const x = obstacle.lane * laneWidth + laneWidth / 2;
-    const y = (obstacle.pos / 100) * CANVAS_H;
-    const w = laneWidth * 0.62;
-    const h = 34;
-    ctx.fillStyle = '#ff5a3d';
-    roundRect(ctx, x - w / 2, y - h / 2, w, h, 8);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    roundRect(ctx, x - w / 2, y - h / 2, w, 8, 4);
-    ctx.fill();
-  }
-
-  // Players
-  const players = gameState.players || [];
+function Players({ gameState, playerOrder, carZ }) {
+  const players = gameState?.players || [];
   const order = playerOrder && playerOrder.length ? playerOrder : players.map((p) => p.id);
-  players.forEach((player) => {
+
+  return players.map((player) => {
     const idx = Math.max(0, order.indexOf(player.id));
     const color = colorForIndex(idx);
-    const x = player.lane * laneWidth + laneWidth / 2;
-    const carW = 50;
-    const carH = 80;
-    const y = collisionY + 8 + carH / 2;
-
-    drawCar(ctx, {
-      x,
-      y,
-      w: carW,
-      h: carH,
-      color: player.boostActive ? '#ffffff' : color,
-      tilt: player.crashed ? Math.PI / 5 : 0,
-      glow: player.invulnerable && !player.crashed,
-      faded: player.crashed,
-    });
-
-    ctx.fillStyle = '#eef1f8';
-    ctx.font = '600 15px Segoe UI, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(player.name?.slice(0, 10) || '', x, y + carH / 2 + 20);
+    const x = laneToX(player.lane, layout);
+    return (
+      <group key={player.id} position={[x, 0, carZ]}>
+        <Car3D
+          w={CAR_W}
+          h={CAR_H}
+          color={color}
+          crashed={player.crashed}
+          invulnerable={player.invulnerable && !player.crashed}
+          boostActive={player.boostActive}
+        />
+        <PlayerLabel3D name={player.name} y={1.5} />
+      </group>
+    );
   });
 }
 
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+function HostCamera({ target }) {
+  const { camera } = useThree();
+  useLayoutEffect(() => {
+    camera.position.set(0, 8.5, 9);
+    camera.fov = 50;
+    camera.near = 0.1;
+    camera.far = 100;
+    camera.lookAt(...target);
+    camera.updateProjectionMatrix();
+  }, [camera, target]);
+  return null;
 }

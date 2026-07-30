@@ -1,0 +1,40 @@
+:root {
+  --bg: #0b0e1a;
+  --bg-panel: #141a2e;
+  --accent: #ff3d5a;
+  --accent2: #3dd8ff;
+  --gold: #ffc93d;
+  --silver: #c7d0dc;
+  --bronze: #d4874a;
+  --text: #eef1f8;
+  --text-dim: #8a92ab;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: radial-gradient(circle at 50% 0%, #1a2140 0%, #0b0e1a 60%);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+.lane-colors-p0 { color: #ff3d5a; }
+.lane-colors-p1 { color: #3dd8ff; }
+.lane-colors-p2 { color: #ffc93d; }
+.lane-colors-p3 { color: #7dff8f; }
+.lane-colors-p4 { color: #c07dff; }
+.lane-colors-p5 { color: #ff9d3d; }

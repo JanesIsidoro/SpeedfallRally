@@ -57,7 +57,7 @@ function Players({ gameState, playerOrder, carZ }) {
 
   return players.map((player) => {
     const idx = Math.max(0, order.indexOf(player.id));
-    const color = colorForIndex(idx);
+    const color = player.color || colorForIndex(idx);
     const x = laneToX(player.lane, layout);
     return (
       <group key={player.id} position={[x, 0, carZ]}>
@@ -65,6 +65,7 @@ function Players({ gameState, playerOrder, carZ }) {
           w={CAR_W}
           h={CAR_H}
           color={color}
+          model={player.carModel}
           crashed={player.crashed}
           invulnerable={player.invulnerable && !player.crashed}
           boostActive={player.boostActive}

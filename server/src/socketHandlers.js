@@ -37,7 +37,7 @@ export function registerSocketHandlers(io) {
       ack?.({ ok: true, roomCode: room.code });
     });
 
-    socket.on('join_room', ({ roomCode, playerName } = {}, ack) => {
+    socket.on('join_room', ({ roomCode, playerName, carModel, color } = {}, ack) => {
       const room = getRoom(roomCode);
       if (!room) {
         ack?.({ ok: false, error: 'Room not found' });
@@ -47,14 +47,16 @@ export function registerSocketHandlers(io) {
         ack?.({ ok: false, error: 'Game already in progress' });
         return;
       }
-      const player = room.addPlayer(socket.id, playerName);
+      const player = room.addPlayer(socket.id, playerName, { carModel, color });
       socket.join(room.code);
       socket.data.role = 'player';
       socket.data.roomCode = room.code;
       socket.data.playerId = player.id;
 
       ack?.({ ok: true, playerId: player.id, roomCode: room.code });
-      io.to(room.code).emit('player_joined', { players: room.playerList.map((p) => ({ id: p.id, name: p.name })) });
+      io.to(room.code).emit('player_joined', {
+        players: room.playerList.map((p) => ({ id: p.id, name: p.name, carModel: p.carModel, color: p.color })),
+      });
     });
 
     socket.on('start_game', (_payload, ack) => {
@@ -87,7 +89,9 @@ export function registerSocketHandlers(io) {
       if (socket.data.role === 'player') {
         room.removePlayerBySocket(socket.id);
         io.to(room.code).emit('player_joined', {
-          players: room.playerList.filter((p) => p.connected).map((p) => ({ id: p.id, name: p.name })),
+          players: room.playerList
+            .filter((p) => p.connected)
+            .map((p) => ({ id: p.id, name: p.name, carModel: p.carModel, color: p.color })),
         });
       }
 

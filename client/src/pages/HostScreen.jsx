@@ -188,7 +188,7 @@ function LobbyView({ roomCode, joinUrl, players, onStart }) {
                 borderRadius: 10,
               }}
             >
-              <span style={{ width: 12, height: 12, borderRadius: '50%', background: colorForIndex(i) }} />
+              <span style={{ width: 12, height: 12, borderRadius: '50%', background: p.color || colorForIndex(i) }} />
               <span style={{ fontWeight: 600 }}>{p.name}</span>
             </div>
           ))}
@@ -214,7 +214,7 @@ function GameOverView({ results, playerOrder, onPlayAgain }) {
           const idx = playerOrder.indexOf(p.id);
           return (
             <div key={p.id} style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 15, color: colorForIndex(idx < 0 ? i : idx), fontWeight: 700, marginBottom: 6 }}>
+              <div style={{ fontSize: 15, color: p.color || colorForIndex(idx < 0 ? i : idx), fontWeight: 700, marginBottom: 6 }}>
                 {p.name}
               </div>
               <div

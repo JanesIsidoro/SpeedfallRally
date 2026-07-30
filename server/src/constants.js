@@ -1,4 +1,7 @@
 export const LANE_COUNT = 4;
+
+export const CAR_MODEL_IDS = ['sedan', 'muscle', 'truck', 'compact'];
+export const DEFAULT_CAR_COLOR = '#ff3d5a';
 export const MATCH_DURATION_SEC = 180;
 export const SPEEDUP_INTERVAL_SEC = 18; // level increases every 18s
 export const MAX_SPEED_LEVEL = 10;

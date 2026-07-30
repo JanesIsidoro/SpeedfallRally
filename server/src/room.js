@@ -1,6 +1,8 @@
 import { nanoid } from 'nanoid';
 import {
   LANE_COUNT,
+  CAR_MODEL_IDS,
+  DEFAULT_CAR_COLOR,
   MATCH_DURATION_SEC,
   SPEEDUP_INTERVAL_SEC,
   MAX_SPEED_LEVEL,
@@ -32,6 +34,16 @@ function startingLane() {
   return Math.floor(LANE_COUNT / 2);
 }
 
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function sanitizeCarModel(carModel) {
+  return CAR_MODEL_IDS.includes(carModel) ? carModel : CAR_MODEL_IDS[0];
+}
+
+function sanitizeColor(color) {
+  return typeof color === 'string' && HEX_COLOR_RE.test(color) ? color : DEFAULT_CAR_COLOR;
+}
+
 export class Room {
   constructor(code, hostSocketId) {
     this.code = code;
@@ -51,12 +63,14 @@ export class Room {
     return Array.from(this.players.values());
   }
 
-  addPlayer(socketId, name) {
+  addPlayer(socketId, name, { carModel, color } = {}) {
     const id = `p_${nanoid(8)}`;
     const player = {
       id,
       socketId,
       name: name?.slice(0, 16) || 'Racer',
+      carModel: sanitizeCarModel(carModel),
+      color: sanitizeColor(color),
       lane: startingLane(),
       score: 0,
       crashed: false,
@@ -250,6 +264,8 @@ export class Room {
       players: this.playerList.map((p) => ({
         id: p.id,
         name: p.name,
+        carModel: p.carModel,
+        color: p.color,
         score: Math.round(p.score),
         lane: p.lane,
         crashed: p.crashed,
@@ -267,7 +283,14 @@ export class Room {
     const mostCrashes = [...players].sort((a, b) => b.crashes - a.crashes)[0];
     const shieldMaster = [...players].sort((a, b) => b.shieldTimeMs - a.shieldTimeMs)[0];
     return {
-      leaderboard: ranked.map((p) => ({ id: p.id, name: p.name, score: Math.round(p.score), crashes: p.crashes })),
+      leaderboard: ranked.map((p) => ({
+        id: p.id,
+        name: p.name,
+        carModel: p.carModel,
+        color: p.color,
+        score: Math.round(p.score),
+        crashes: p.crashes,
+      })),
       winner: ranked[0] ? { id: ranked[0].id, name: ranked[0].name, score: Math.round(ranked[0].score) } : null,
       awards: {
         mostCrashes: mostCrashes && mostCrashes.crashes > 0

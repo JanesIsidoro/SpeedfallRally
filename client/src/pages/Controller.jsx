@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSocket } from '../socket.js';
 import CarTrackCanvas from '../components/CarTrackCanvas.jsx';
+import CarPreview from '../components/CarPreview.jsx';
+import { PLAYER_COLORS } from '../constants.js';
+import { CAR_MODELS, CAR_MODEL_IDS } from '../three/carModels.js';
 
 function vibrate(pattern) {
   if (navigator.vibrate) navigator.vibrate(pattern);
@@ -10,6 +13,8 @@ export default function Controller() {
   const params = new URLSearchParams(window.location.search);
   const [roomCode, setRoomCode] = useState((params.get('room') || '').toUpperCase());
   const [name, setName] = useState('');
+  const [carModel, setCarModel] = useState(CAR_MODEL_IDS[0]);
+  const [color, setColor] = useState(PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)]);
   const [phase, setPhase] = useState('join'); // join | waiting | active | crashed | ended
   const [error, setError] = useState('');
   const [me, setMe] = useState(null);
@@ -65,7 +70,7 @@ export default function Controller() {
       setError('Enter your name.');
       return;
     }
-    getSocket().emit('join_room', { roomCode: roomCode.toUpperCase(), playerName: name.trim() }, (res) => {
+    getSocket().emit('join_room', { roomCode: roomCode.toUpperCase(), playerName: name.trim(), carModel, color }, (res) => {
       if (!res?.ok) {
         setError(res?.error || 'Could not join room.');
         return;
@@ -121,6 +126,58 @@ export default function Controller() {
               maxLength={16}
             />
           </label>
+
+          <CarPreview model={carModel} color={color} />
+
+          <div style={labelStyle}>
+            Car Model
+            <div style={{ display: 'flex', gap: 8 }}>
+              {CAR_MODEL_IDS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setCarModel(id)}
+                  style={{
+                    flex: 1,
+                    padding: '8px 4px',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    borderRadius: 8,
+                    border: carModel === id ? '2px solid var(--accent2)' : '2px solid transparent',
+                    background: 'var(--bg-panel)',
+                    color: carModel === id ? 'var(--accent2)' : 'var(--text)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {CAR_MODELS[id].label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={labelStyle}>
+            Car Color
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              {PLAYER_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Choose color ${c}`}
+                  onClick={() => setColor(c)}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: '50%',
+                    background: c,
+                    border: color === c ? '3px solid #fff' : '3px solid transparent',
+                    boxShadow: color === c ? '0 0 0 2px ' + c : 'none',
+                    cursor: 'pointer',
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
           {error && <div style={{ color: 'var(--accent)', fontSize: 14 }}>{error}</div>}
           <button type="submit" style={primaryButtonStyle}>Join Race</button>
         </form>

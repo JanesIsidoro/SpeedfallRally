@@ -10,7 +10,7 @@ export default function Leaderboard({ players, playerOrder }) {
       <div style={{ fontSize: 13, color: 'var(--text-dim)' }}>LEADERBOARD</div>
       {ranked.map((player, i) => {
         const idx = Math.max(0, order.indexOf(player.id));
-        const color = colorForIndex(idx);
+        const color = player.color || colorForIndex(idx);
         const pct = Math.max(4, (player.score / maxScore) * 100);
         return (
           <div key={player.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

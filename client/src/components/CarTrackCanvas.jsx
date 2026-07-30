@@ -30,7 +30,7 @@ export default function CarTrackCanvas({ gameState, me }) {
   const collisionZ = posToZ(COLLISION_ZONE_PCT, layout);
   const carZ = collisionZ + 1.2;
   const lane = me?.lane ?? Math.floor(LANE_COUNT / 2);
-  const color = colorForPlayerId(me?.id);
+  const color = me?.color || colorForPlayerId(me?.id);
 
   return (
     <div style={{ width: '100%', height: '100%', borderRadius: 14, overflow: 'hidden' }}>
@@ -58,6 +58,7 @@ export default function CarTrackCanvas({ gameState, me }) {
               w={CAR_W}
               h={CAR_H}
               color={color}
+              model={me.carModel}
               crashed={me.crashed}
               invulnerable={me.invulnerable && !me.crashed}
               boostActive={me.boostActive}

@@ -100,6 +100,11 @@ export default function Controller() {
     vibrate(30);
   }
 
+  function useJump() {
+    getSocket().emit('player_input', { action: 'jump' });
+    vibrate(20);
+  }
+
   if (phase === 'join') {
     return (
       <Screen>
@@ -226,18 +231,35 @@ export default function Controller() {
           )}
         </div>
 
-        <button
-          onClick={useBoost}
-          disabled={crashed || !(me?.boostReadyInMs === 0)}
-          style={{
-            ...primaryButtonStyle,
-            background: me?.boostActive ? '#ffffff' : 'var(--accent2)',
-            color: '#031018',
-            opacity: crashed || !(me?.boostReadyInMs === 0) ? 0.4 : 1,
-          }}
-        >
-          {me?.boostActive ? '⚡ BOOSTING' : me?.boostReadyInMs > 0 ? `⚡ Boost (${Math.ceil(me.boostReadyInMs / 1000)}s)` : '⚡ BOOST'}
-        </button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button
+            onClick={useBoost}
+            disabled={crashed || !(me?.boostReadyInMs === 0)}
+            style={{
+              ...primaryButtonStyle,
+              flex: 1,
+              background: me?.boostActive ? '#ffffff' : 'var(--accent2)',
+              color: '#031018',
+              opacity: crashed || !(me?.boostReadyInMs === 0) ? 0.4 : 1,
+            }}
+          >
+            {me?.boostActive ? '⚡ BOOSTING' : me?.boostReadyInMs > 0 ? `⚡ Boost (${Math.ceil(me.boostReadyInMs / 1000)}s)` : '⚡ BOOST'}
+          </button>
+
+          <button
+            onClick={useJump}
+            disabled={crashed || !(me?.jumpReadyInMs === 0)}
+            style={{
+              ...primaryButtonStyle,
+              flex: 1,
+              background: me?.jumping ? '#ffffff' : 'var(--gold)',
+              color: '#031018',
+              opacity: crashed || !(me?.jumpReadyInMs === 0) ? 0.4 : 1,
+            }}
+          >
+            {me?.jumping ? '⤴ JUMPING' : me?.jumpReadyInMs > 0 ? `⤴ Jump (${Math.ceil(me.jumpReadyInMs / 1000)}s)` : '⤴ JUMP'}
+          </button>
+        </div>
 
         <div style={{ height: 140, flexShrink: 0, display: 'flex', gap: 16 }}>
           <TouchButton label="◀" disabled={crashed} onDown={() => startPress(-1)} onUp={endPress} />

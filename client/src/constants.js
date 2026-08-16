@@ -1,5 +1,6 @@
 export const LANE_COUNT = 4;
 export const MATCH_DURATION_SEC = 180;
+export const JUMP_DURATION_MS = 500; // mirrors server/src/constants.js JUMP_DURATION_MS, for the hop animation
 
 export const PLAYER_COLORS = [
   '#ff3d5a',

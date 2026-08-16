@@ -3,6 +3,10 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { getCarBodyGeometry } from './carGeometry.js';
 import { getCarModel } from './carModels.js';
+import { JUMP_DURATION_MS } from '../constants.js';
+
+const JUMP_HEIGHT = 1.1;
+const JUMP_DURATION_SEC = JUMP_DURATION_MS / 1000;
 
 const WHEEL_COLOR = '#15182a';
 const WINDOW_COLOR = '#080a14';
@@ -27,6 +31,7 @@ export default function Car3D({
   crashed = false,
   invulnerable = false,
   boostActive = false,
+  jumping = false,
 }) {
   const cfg = getCarModel(model);
   const { bodyWRatio, noseWRatio, noseTaper, tailTaper, bodyHeight, wheelScale, roofStyle, hasSpoiler, hasBedRail } = cfg;
@@ -51,15 +56,36 @@ export default function Car3D({
   const axles = [front + h * Math.max(noseTaper, 0.16), back - h * Math.max(tailTaper, 0.1)];
 
   const glowRef = useRef();
+  const hopRef = useRef();
+  const jumpStartRef = useRef(null);
+  const wasJumpingRef = useRef(false);
   useFrame(({ clock }) => {
     if (glowRef.current) {
       glowRef.current.material.opacity = 0.12 + Math.sin(clock.getElapsedTime() * 4) * 0.04;
     }
+
+    const t = clock.getElapsedTime();
+    if (jumping && !wasJumpingRef.current) {
+      jumpStartRef.current = t;
+    }
+    wasJumpingRef.current = jumping;
+
+    let hop = 0;
+    if (jumpStartRef.current !== null) {
+      const elapsed = t - jumpStartRef.current;
+      if (elapsed >= 0 && elapsed <= JUMP_DURATION_SEC) {
+        hop = Math.sin((elapsed / JUMP_DURATION_SEC) * Math.PI) * JUMP_HEIGHT;
+      } else {
+        jumpStartRef.current = null;
+      }
+    }
+    if (hopRef.current) hopRef.current.position.y = hop;
   });
 
   const roof = roofDecoration(roofStyle, { bodyW, h, front, back, bodyHeight });
 
   return (
+    <group ref={hopRef}>
     <group rotation={[0, crashed ? Math.PI / 4 : 0, crashed ? Math.PI / 9 : 0]}>
       <group position={[0, groundY, 0]}>
         {axles.map((axleZ) =>
@@ -202,6 +228,7 @@ export default function Car3D({
           </>
         )}
       </group>
+    </group>
     </group>
   );
 }

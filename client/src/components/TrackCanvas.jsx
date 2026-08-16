@@ -69,6 +69,7 @@ function Players({ gameState, playerOrder, carZ }) {
           crashed={player.crashed}
           invulnerable={player.invulnerable && !player.crashed}
           boostActive={player.boostActive}
+          jumping={player.jumping}
         />
         <PlayerLabel3D name={player.name} y={1.5} />
       </group>

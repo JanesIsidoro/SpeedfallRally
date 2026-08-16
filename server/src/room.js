@@ -14,11 +14,15 @@ import {
   BOOST_CHARGE_MS,
   BOOST_DURATION_MS,
   BOOST_SCORE_MULTIPLIER,
+  JUMP_DURATION_MS,
+  JUMP_COOLDOWN_MS,
   OBSTACLE_BASE_GAP_MS,
   OBSTACLE_MIN_GAP_MS,
+  OBSTACLE_GAP_SHRINK_PER_LEVEL_MS,
   OBSTACLE_BASE_SPEED_PCT_PER_SEC,
   OBSTACLE_SPEED_PCT_PER_LEVEL,
   COLLISION_ZONE_PCT,
+  MAX_BLOCKED_LANES,
 } from './constants.js';
 
 function makeRoomCode() {
@@ -79,6 +83,8 @@ export class Room {
       lastLaneChangeAt: 0,
       boostReadyAt: 0,
       boostActiveUntil: 0,
+      jumpReadyAt: 0,
+      jumpUntil: 0,
       crashes: 0,
       shieldTimeMs: 0,
       connected: true,
@@ -117,6 +123,13 @@ export class Room {
         player.boostReadyAt = now + BOOST_DURATION_MS + BOOST_CHARGE_MS;
       }
     }
+
+    if (action === 'jump' && !player.crashed) {
+      if (now >= player.jumpReadyAt) {
+        player.jumpUntil = now + JUMP_DURATION_MS;
+        player.jumpReadyAt = now + JUMP_DURATION_MS + JUMP_COOLDOWN_MS;
+      }
+    }
   }
 
   start() {
@@ -134,15 +147,22 @@ export class Room {
       player.shieldTimeMs = 0;
       player.boostReadyAt = 0;
       player.boostActiveUntil = 0;
+      player.jumpReadyAt = 0;
+      player.jumpUntil = 0;
       player.invulnerableUntil = Date.now() + INVULNERABLE_MS;
     }
   }
 
-  spawnObstacleWave() {
-    // Spawn a wave leaving at least one lane open so the track is never fully blocked.
+  spawnObstacleWave(levelFloat) {
+    // Spawn a wave that always leaves at least a couple of lanes open so the
+    // track is never mostly-blocked, even at max difficulty.
     const laneCount = LANE_COUNT;
     const blockedLanes = new Set();
-    const maxBlocked = Math.min(laneCount - 1, 1 + Math.floor(this.speedLevel / 3));
+    const maxBlocked = Math.min(
+      MAX_BLOCKED_LANES,
+      laneCount - 1,
+      1 + Math.floor(levelFloat / 5)
+    );
     const laneOrder = Array.from({ length: laneCount }, (_, i) => i).sort(() => Math.random() - 0.5);
     for (let i = 0; i < maxBlocked; i++) {
       blockedLanes.add(laneOrder[i]);
@@ -167,20 +187,24 @@ export class Room {
       MAX_SPEED_LEVEL,
       Math.floor(this.gameTime / SPEEDUP_INTERVAL_SEC) + 1
     );
+    // Continuous (non-stepped) difficulty value used for obstacle pacing/speed so the
+    // ramp is smooth instead of jolting every SPEEDUP_INTERVAL_SEC. speedLevel above
+    // stays integer-stepped since it drives the score multiplier and the UI readout.
+    const levelFloat = Math.min(MAX_SPEED_LEVEL, 1 + this.gameTime / SPEEDUP_INTERVAL_SEC);
 
     // Spawn obstacles
     const gap = Math.max(
       OBSTACLE_MIN_GAP_MS,
-      OBSTACLE_BASE_GAP_MS - (this.speedLevel - 1) * 90
+      OBSTACLE_BASE_GAP_MS - (levelFloat - 1) * OBSTACLE_GAP_SHRINK_PER_LEVEL_MS
     );
     if (now - this.lastObstacleSpawnAt >= gap) {
-      this.spawnObstacleWave();
+      this.spawnObstacleWave(levelFloat);
       this.lastObstacleSpawnAt = now;
     }
 
     // Move obstacles & detect collisions
     const speedPctPerSec =
-      OBSTACLE_BASE_SPEED_PCT_PER_SEC + this.speedLevel * OBSTACLE_SPEED_PCT_PER_LEVEL;
+      OBSTACLE_BASE_SPEED_PCT_PER_SEC + levelFloat * OBSTACLE_SPEED_PCT_PER_LEVEL;
     const crashedThisTick = [];
     const survivors = [];
     for (const obstacle of this.obstacles) {
@@ -196,7 +220,8 @@ export class Room {
             player.connected &&
             !player.crashed &&
             player.lane === obstacle.lane &&
-            player.invulnerableUntil <= now
+            player.invulnerableUntil <= now &&
+            player.jumpUntil <= now
           ) {
             crashedThisTick.push(player);
           }
@@ -272,6 +297,8 @@ export class Room {
         invulnerable: p.invulnerableUntil > now,
         boostActive: p.boostActiveUntil > now,
         boostReadyInMs: Math.max(0, p.boostReadyAt - now),
+        jumping: p.jumpUntil > now,
+        jumpReadyInMs: Math.max(0, p.jumpReadyAt - now),
         connected: p.connected,
       })),
     };

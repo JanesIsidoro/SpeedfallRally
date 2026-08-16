@@ -62,6 +62,7 @@ export default function CarTrackCanvas({ gameState, me }) {
               crashed={me.crashed}
               invulnerable={me.invulnerable && !me.crashed}
               boostActive={me.boostActive}
+              jumping={me.jumping}
             />
           </group>
         )}

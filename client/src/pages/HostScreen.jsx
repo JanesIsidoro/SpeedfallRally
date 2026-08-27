@@ -6,6 +6,12 @@ import SpeedGauge from '../components/SpeedGauge.jsx';
 import Leaderboard from '../components/Leaderboard.jsx';
 import { colorForIndex, MATCH_DURATION_SEC } from '../constants.js';
 
+// Present only when this tab was opened by gamepoolhub's party-vote handoff
+// (window.open(gameUrl + '?hubOrigin=...')). Used to report the created
+// room's join URL back to the hub so voters can be auto-redirected without
+// scanning a new QR code. Absent on a normal, direct visit.
+const hubOrigin = new URLSearchParams(window.location.search).get('hubOrigin');
+
 export default function HostScreen() {
   const [roomCode, setRoomCode] = useState(null);
   const [phase, setPhase] = useState('connecting'); // connecting | lobby | active | ended
@@ -23,6 +29,16 @@ export default function HostScreen() {
         if (res?.ok) {
           setRoomCode(res.roomCode);
           setPhase('lobby');
+          if (hubOrigin) {
+            window.opener?.postMessage(
+              {
+                type: 'GAMEPOOLHUB_ROOM_CREATED',
+                roomCode: res.roomCode,
+                joinUrl: `${window.location.origin}/controller?room=${res.roomCode}`,
+              },
+              hubOrigin
+            );
+          }
         }
       });
     }
